@@ -19,7 +19,8 @@ const NEXT_PARTY = /\b(autor|autora|reu|re|requerente|requerid[oa]|reclamante|re
 export function docsNearName(text: string, name: string, window = 260): string[] {
   if (!text || !name) return [];
   const t = strip(text);
-  const words = strip(name).replace(/[^\w\s]/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+  // Mantém letras soltas ("Rent a Car", "Silva e Souza"); a forma societária no fim (S.A., Ltda…) varia e não conta.
+  const words = strip(name).replace(/[^\w\s]/g, ' ').trim().replace(/(\s+(s\s*a|ltda|eireli|me|epp))+$/, '').split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   // O nome pode vir com pontuação/quebras entre as palavras: casa as palavras em sequência.
   const nameRe = new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s\\W]{1,4}'), 'g');

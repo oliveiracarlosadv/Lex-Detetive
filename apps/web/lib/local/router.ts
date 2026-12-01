@@ -7,6 +7,7 @@ import { isValidCnpj, isValidCpf, maskDocument, onlyDigits } from './common/docu
 import { INTERVALS, attachNumber, createTarget, getProcess, getTarget, listTargets, removeTarget, updateTarget } from './targets';
 import { check, enqueue, monitorStatus } from './monitoring';
 import * as clients from './clients';
+import { searchVehicle, searchVehicleGazettes } from './vehicles';
 import { aiModels, aiProviders, aiTest, analyzeProcess, analyzeTarget, hardware } from './ai/service';
 import { buildReport, reportAuthor, REPORT_TYPES, ReportType } from './reports/report.builder';
 import { exportReport, ExportFormat, FORMATS } from './reports/exporters';
@@ -104,6 +105,8 @@ on('POST', 'search', async ({ body }) => {
   await audit('pesquisa.executada', undefined, undefined, { kind: body.kind, name: body.name, documento: body.cpf || body.cnpj ? maskDocument(onlyDigits(body.cpf || body.cnpj)) : undefined });
   return { query: { ...body, cpf: body.cpf ? maskDocument(body.cpf) : undefined }, results };
 });
+on('POST', 'vehicles/search', async ({ body }) => searchVehicle(body || {}));
+on('POST', 'vehicles/gazettes', async ({ body }) => searchVehicleGazettes(body || {}));
 on('GET', 'connectors', async () => listConnectors());
 on('GET', 'sources/catalog', async () => catalog());
 on('GET', 'targets/intervals', async () => INTERVALS);

@@ -41,6 +41,7 @@ O **Lex Detetive** é um aplicativo web (PWA) da **Lex Tecnologias** para advoga
 
 - **Processos e intimações** pelo DJEN (Diário de Justiça Eletrônico Nacional, CNJ), fonte principal.
 - **Conferência de CPF/CNPJ** nas publicações, com aviso de possíveis homônimos.
+- **Veículos:** pesquisa por placa (formatos antigo e Mercosul) ou pelo nome, em publicações oficiais que citam o veículo, com os caminhos de consulta do Sinesp, Senatran, ANTT e Detrans.
 - **Alertas** de novos processos, intimações e movimentações recentes, sem repetir publicações antigas; lateral com autores e réus e vínculo ao cliente (Sim/Não).
 - **Dados de empresas** (BrasilAPI e CNPJá): situação, sócios, endereço, Simples e MEI; botão **Buscar dados** preenche cadastros pelo CNPJ.
 - **Diários oficiais:** municipais automaticamente; União e 27 estados como buscas prontas.
@@ -54,7 +55,7 @@ O **Lex Detetive** é um aplicativo web (PWA) da **Lex Tecnologias** para advoga
 
 | Automáticas | Buscas prontas (um clique) |
 |---|---|
-| DJEN (CNJ), Querido Diário, BrasilAPI, CNPJá, GitHub, Bluesky, Mastodon, GitLab | Diário Oficial da União, diários dos 27 estados, Portal da Transparência, Google, Bing, DuckDuckGo, Yandex, Instagram, Facebook, X, TikTok, LinkedIn, BNMP |
+| DJEN (CNJ), Querido Diário, BrasilAPI, CNPJá, GitHub, Bluesky, Mastodon, GitLab | Diário Oficial da União, diários dos 27 estados, Portal da Transparência, Google, Bing, DuckDuckGo, Yandex, Instagram, Facebook, X, TikTok, LinkedIn, BNMP, Sinesp Cidadão, Senatran, ANTT e Detrans |
 
 Alguns sites oficiais não permitem consulta automática a partir do navegador; para eles, o app monta a busca e você abre o resultado oficial.
 
@@ -85,6 +86,12 @@ Se outras pessoas usam o aparelho, ligue a **senha de bloqueio** em Configuraç�
 - Escolha **Pessoa física** ou **Pessoa jurídica** e preencha o que souber (nome, CPF/CNPJ, OAB, redes sociais, números de processo).
 - Em pessoa jurídica, digite o CNPJ e clique em **Buscar dados**.
 - **Pesquisar** consulta todas as fontes; filtre os processos por **ano** e use **Vincular ao cliente**.
+
+**Veículos** (menu próprio):
+
+- Por **placa**: mostra processos e diários municipais que citam o veículo, no formato antigo e no Mercosul.
+- Por **nome**: mostra processos da pessoa ou empresa que mencionam veículos e lista as placas citadas; o CPF/CNPJ ajuda a separar homônimos.
+- O cadastro de proprietários do Detran não é público: citação em publicação **não é prova de propriedade**.
 </details>
 
 <details><summary><b>3. Monitoramento</b></summary>

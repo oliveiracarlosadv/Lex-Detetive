@@ -69,10 +69,10 @@ const PAGE = 100;
 export const MAX_PAGES = 5;
 
 /** Busca página a página (em sequência, para poupar memória) até acabar ou atingir MAX_PAGES. */
-async function query(params: Record<string, string>, filter: (it: any) => boolean = () => true) {
+export async function query(params: Record<string, string>, filter: (it: any) => boolean = () => true, maxPages = MAX_PAGES) {
   const out: any[] = [];
   let total = 0;
-  for (let pagina = 1; pagina <= MAX_PAGES; pagina++) {
+  for (let pagina = 1; pagina <= maxPages; pagina++) {
     const qs = new URLSearchParams({ pagina: String(pagina), itensPorPagina: String(PAGE), ...params });
     const data = await fetchJson(`${API}?${qs}`, { timeoutMs: 30000 });
     const items = (data?.items || []) as any[];

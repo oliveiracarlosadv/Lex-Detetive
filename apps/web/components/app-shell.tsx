@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { useTheme } from 'next-themes';
 import {
-  Bell, Building2, Contact, FileText, Gauge, Library, Lock, Menu, Moon, Radar, ScrollText,
+  Bell, Building2, Car, Contact, FileText, Gauge, Library, Lock, Menu, Moon, Radar, ScrollText,
   Search, Settings, Sun, X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -19,6 +19,7 @@ import { firstLast, initials } from '@/lib/image';
 export const NAV = [
   { href: '/', label: 'Painel', icon: Gauge },
   { href: '/pesquisa/', label: 'Pesquisa', icon: Search },
+  { href: '/veiculos/', label: 'Veículos', icon: Car },
   { href: '/monitoramento/', label: 'Monitoramento', icon: Radar },
   { href: '/clientes/', label: 'Clientes', icon: Contact },
   { href: '/alertas/', label: 'Alertas', icon: Bell, badge: true },
