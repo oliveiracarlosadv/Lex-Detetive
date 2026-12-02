@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { AlertCircle, Building2, CheckCircle2, ExternalLink, FileSearch, Lock, Radar, Search, ShieldAlert, User, XCircle } from 'lucide-react';
+import { AlertCircle, Building2, Car, CheckCircle2, ExternalLink, FileSearch, Lock, Radar, Search, ShieldAlert, User, XCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
@@ -18,7 +18,7 @@ import { PartiesLines } from '@/components/parties-lines';
 import { LinkToClientButton } from '@/components/link-to-client';
 import { CourtTag, DocTag } from '@/components/process-tags';
 
-const EMPTY = { name: '', cpf: '', cnpj: '', rg: '', motherName: '', fatherName: '', tradeName: '', partners: '', numbers: '', oab: '', usernames: '' };
+const EMPTY = { name: '', cpf: '', cnpj: '', rg: '', motherName: '', fatherName: '', tradeName: '', partners: '', numbers: '', oab: '', usernames: '', plates: '', renavams: '' };
 type Fields = typeof EMPTY;
 
 function buildQuery(kind: 'PF' | 'PJ', f: Fields, extraNumbers: string[] = []) {
@@ -29,6 +29,8 @@ function buildQuery(kind: 'PF' | 'PJ', f: Fields, extraNumbers: string[] = []) {
     rg: f.rg || undefined, motherName: f.motherName || undefined, fatherName: f.fatherName || undefined, tradeName: f.tradeName || undefined,
     partners: f.partners ? f.partners.split('\n').map((s) => s.trim()).filter(Boolean) : undefined,
     processNumbers: numbers.length ? [...new Set(numbers)] : undefined,
+    plates: f.plates ? [...new Set(f.plates.toUpperCase().split(/[\n,;\s]+/).map((s) => s.replace(/[^A-Z0-9]/g, '')).filter(Boolean))] : undefined,
+    renavams: f.renavams ? [...new Set(f.renavams.split(/[\n,;\s]+/).map((s) => s.replace(/\D/g, '')).filter(Boolean))] : undefined,
     usernames: f.usernames ? f.usernames.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean) : undefined,
   };
 }
@@ -40,6 +42,7 @@ function SearchInner() {
   // Tabelas longas: mostra 100 linhas por vez (leve em processadores modestos).
   const [shown, setShown] = useState(100);
   const [year, setYear] = useState('');
+  const [shownVehicles, setShownVehicles] = useState(8);
   const [f, setF] = useState<Fields>({ ...EMPTY, name: params.get('q') || '' });
   const [client, setClient] = useState<PickedClient | null>(null);
 
@@ -93,7 +96,7 @@ function SearchInner() {
 
   const run = async (e?: React.FormEvent, body?: ReturnType<typeof buildQuery>) => {
     e?.preventDefault();
-    setLoading(true); setResult(null); setShown(100); setYear('');
+    setLoading(true); setResult(null); setShown(100); setYear(''); setShownVehicles(8);
     try { setResult(await api('/search', { method: 'POST', body: body || query() })); }
     catch (err: any) { toast.error(err.message); }
     finally { setLoading(false); }
@@ -125,6 +128,20 @@ function SearchInner() {
   const foundProcesses = result?.results.flatMap((r: any) => r.processes.map((p: any) => ({ ...p, source: r.connectorName}))) || [];
   const allProcesses = year ? foundProcesses.filter((p: any) => cnjYear(p.number) === year) : foundProcesses;
   const records = result?.results.flatMap((r: any) => (r.records || []).map((x: any) => ({ ...x, source: r.connectorName }))) || [];
+  // Veículos citados nas publicações (placa e/ou Renavam), juntando os processos em que aparecem.
+  const vehicles = (() => {
+    const map = new Map<string, { plate?: string; renavam?: string; excerpt: string; processes: string[]; docStatus?: string; typed: boolean }>();
+    const typedP = new Set(result?.query?.plateForms || []), typedR = new Set((result?.query?.renavams || []).map((r: string) => r.padStart(11, '0')));
+    for (const p of foundProcesses) for (const v of (p.vehicles || []) as { plate?: string; renavam?: string; excerpt: string }[]) {
+      const key = v.plate || `R${v.renavam}`;
+      const cur = map.get(key) || (v.renavam && [...map.values()].find((x) => x.renavam === v.renavam));
+      const best = (a?: string, b?: string) => (a === 'confirmado' || b === 'confirmado' ? 'confirmado' : a || b);
+      if (cur) { cur.renavam ||= v.renavam; cur.plate ||= v.plate; if (!cur.processes.includes(p.number)) cur.processes.push(p.number); cur.docStatus = best(cur.docStatus, p.docCheck?.status); continue; }
+      map.set(key, { ...v, processes: [p.number], docStatus: p.docCheck?.status, typed: (!!v.plate && typedP.has(v.plate)) || (!!v.renavam && typedR.has(v.renavam)) });
+    }
+    const rank = (x: any) => (x.typed ? 0 : x.docStatus === 'confirmado' ? 1 : 2);
+    return [...map.values()].sort((a, b) => rank(a) - rank(b) || b.processes.length - a.processes.length);
+  })();
   const registry = result?.results.find((r: any) => r.registry)?.registry;
 
   return (
@@ -165,6 +182,11 @@ function SearchInner() {
                   <Field label="Sócios" hint="Um por linha."><Textarea value={f.partners} onChange={set('partners')} rows={2} /></Field>
                 </>
               )}
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Placa do veículo"><Input value={f.plates} onChange={(e) => setF({ ...f, plates: e.target.value.toUpperCase() })} placeholder="ABC1D23" autoCapitalize="characters" autoComplete="off" spellCheck={false} className="font-mono" /></Field>
+                <Field label="Renavam"><Input value={f.renavams} onChange={(e) => setF({ ...f, renavams: e.target.value.replace(/[^\d,;\s]/g, '') })} inputMode="numeric" placeholder="00000000000" autoComplete="off" className="font-mono" /></Field>
+              </div>
+              <p className="-mt-1 text-xs text-muted-foreground">Opcional. Mais de um: separe por vírgula. Os veículos citados nas publicações também aparecem no resultado.</p>
               <Field label="Números de processo (CNJ)" hint="Opcional. Um por linha. Consultados no DJEN (publicações de todos os tribunais).">
                 <Textarea value={f.numbers} onChange={set('numbers')} rows={2} placeholder="0000000-00.0000.0.00.0000" />
               </Field>
@@ -227,6 +249,31 @@ function SearchInner() {
                     {registry.socios?.length > 0 && <div className="mt-4"><div className="mb-1 text-xs font-medium">Quadro societário</div>
                       <ul className="text-sm">{registry.socios.map((s: any) => <li key={s.nome}>{s.nome} <span className="text-muted-foreground">— {s.qualificacao}</span></li>)}</ul></div>}
                   </CardContent>
+                </Card>
+              )}
+
+              {(vehicles.length > 0 || result.query?.plates?.length || result.query?.renavams?.length) && (
+                <Card>
+                  <CardHeader><div><CardTitle className="flex items-center gap-2"><Car className="size-4 text-gold" />Veículos ({vehicles.length})</CardTitle>
+                    <CardDescription>{vehicles.length ? 'Placas e Renavam citados nas publicações encontradas. Confira o trecho: o veículo pode ser de outra parte, e citação não é prova de propriedade.' : 'Nenhuma publicação cita a placa ou o Renavam informados.'}</CardDescription></div>
+                    <Link href="/veiculos/" className="shrink-0 text-xs text-primary hover:underline">Consultas oficiais</Link></CardHeader>
+                  {vehicles.length > 0 && <CardContent className="space-y-3">
+                    {vehicles.slice(0, shownVehicles).map((v) => (
+                      <div key={(v.plate || '') + (v.renavam || '')} className="rounded-lg border border-border p-3 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {v.plate && <Badge tone="gold" className="font-mono">{v.plate.slice(0, 3)}-{v.plate.slice(3)}</Badge>}
+                          {v.renavam && <Badge className="font-mono">Renavam {v.renavam}</Badge>}
+                          {v.typed && <Badge tone="blue">informado na pesquisa</Badge>}
+                          {v.docStatus === 'confirmado' && <Badge tone="green">processo com CPF/CNPJ conferido</Badge>}
+                          <span className="text-xs text-muted-foreground">{v.processes.length} processo(s)</span>
+                          {v.plate && <Link href={`/veiculos/?placa=${v.plate}`} className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"><Search className="size-3" />Pesquisar placa</Link>}
+                        </div>
+                        <p className="mt-2 break-words text-xs text-muted-foreground">{v.excerpt}</p>
+                        <div className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{v.processes.slice(0, 4).join(' · ')}{v.processes.length > 4 ? ' …' : ''}</div>
+                      </div>
+                    ))}
+                    {vehicles.length > shownVehicles && <div className="text-center"><Button variant="outline" size="sm" onClick={() => setShownVehicles((n) => n + 20)}>Mostrar mais ({vehicles.length - shownVehicles} restantes)</Button></div>}
+                  </CardContent>}
                 </Card>
               )}
 

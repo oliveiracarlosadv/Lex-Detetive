@@ -1,5 +1,6 @@
 'use client';
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { AlertCircle, Car, CheckCircle2, Copy, ExternalLink, Loader2, RefreshCw, Scale, Search, User, XCircle } from 'lucide-react';
@@ -45,6 +46,7 @@ function Vehicles() {
   const turn = useRef(0);
   const last = useRef<any>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const params = useSearchParams();
 
   const gazettes = async (body: any, id: number) => {
     setGaz({ state: 'loading', records: [], message: 'Consultando os diários municipais (servidor lento: pode levar até dois minutos)…' });
@@ -54,7 +56,7 @@ function Vehicles() {
 
   const run = async (m: Mode, values: { plate: string; name: string; doc: string }) => {
     const body = m === 'placa' ? { plate: values.plate } : { name: values.name, document: values.doc || undefined };
-    if (m === 'placa' && !values.plate.trim()) { toast.error('Informe a placa do veículo.'); return; }
+    if (m === 'placa' && !values.plate.trim()) { toast.error('Informe a placa ou o Renavam do veículo.'); return; }
     const id = ++turn.current; // uma pesquisa nova descarta as respostas da anterior
     last.current = body;
     setLoading(true); setResult(null); setError(''); setGaz(null); setShown(30); setShownPlates(10);
@@ -67,6 +69,8 @@ function Vehicles() {
     } catch (e: any) { if (turn.current === id) { setError(e.message); toast.error(e.message); } }
     finally { if (turn.current === id) setLoading(false); }
   };
+  // Vindo da Pesquisa ("Pesquisar placa"): já pesquisa a placa recebida.
+  useEffect(() => { const p = params.get('placa'); if (p) { setPlate(p); run('placa', { plate: p, name: '', doc: '' }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const openPlate = (p: string) => { setMode('placa'); setPlate(p); run('placa', { plate: p, name, doc }); if (window.innerWidth >= 1024) window.scrollTo({ top: 0 }); };
   const copy = async (p: string) => { try { await navigator.clipboard.writeText(p); toast.success(`Placa ${p} copiada.`); } catch { toast.error('O navegador não permitiu copiar.'); } };
   const maskDoc = (v: string) => maskInput(v.replace(/\D/g, '').length > 11 ? 'cnpj' : 'cpf', v) || '';
@@ -81,14 +85,14 @@ function Vehicles() {
             <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
               {(['placa', 'nome'] as const).map((k) => (
                 <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)} className={cn('flex items-center justify-center gap-2 rounded-md py-1.5 text-sm cursor-pointer', mode === k ? 'bg-card shadow-sm font-medium' : 'text-muted-foreground')}>
-                  {k === 'placa' ? <Car className="size-4" /> : <User className="size-4" />}{k === 'placa' ? 'Placa' : 'Nome'}
+                  {k === 'placa' ? <Car className="size-4" /> : <User className="size-4" />}{k === 'placa' ? 'Placa ou Renavam' : 'Nome'}
                 </button>
               ))}
             </div>
             <form onSubmit={(e) => { e.preventDefault(); run(mode, { plate, name, doc }); }} className="space-y-3">
               {mode === 'placa' ? (
-                <Field label="Placa do veículo" hint="Antiga ou Mercosul: o app procura nos dois formatos.">
-                  <Input value={plate} onChange={(e) => setPlate(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 8))} placeholder="ABC1D23" autoCapitalize="characters" autoComplete="off" spellCheck={false} className="font-mono tracking-widest" />
+                <Field label="Placa ou Renavam" hint="Placa antiga ou Mercosul (o app procura nos dois formatos) ou os números do Renavam.">
+                  <Input value={plate} onChange={(e) => setPlate(e.target.value.toUpperCase().replace(/[^A-Z0-9.\s-]/g, '').slice(0, 14))} placeholder="ABC1D23" autoCapitalize="characters" autoComplete="off" spellCheck={false} className="font-mono tracking-widest" />
                 </Field>
               ) : (
                 <>
@@ -114,8 +118,8 @@ function Vehicles() {
 
           {result && <>
             <Card><CardHeader>
-              <div><CardTitle>{info ? `Placa ${pretty(info.plate)}` : result.name}</CardTitle>
-                <CardDescription>{info ? <>Formato {info.kind === 'mercosul' ? 'Mercosul' : 'antigo'}{info.equivalent !== info.plate && <> · equivale a {pretty(info.equivalent)}</>}</> : 'Publicações em que o nome é parte e há menção a veículo (últimos 5 anos)'}</CardDescription></div>
+              <div><CardTitle>{info ? `Placa ${pretty(info.plate)}` : result.renavam ? `Renavam ${result.renavam}` : result.name}</CardTitle>
+                <CardDescription>{result.renavam ? 'Publicações que citam este Renavam' : info ? <>Formato {info.kind === 'mercosul' ? 'Mercosul' : 'antigo'}{info.equivalent !== info.plate && <> · equivale a {pretty(info.equivalent)}</>}</> : 'Publicações em que o nome é parte e há menção a veículo (últimos 5 anos)'}</CardDescription></div>
               {info && <Button variant="outline" size="sm" onClick={() => copy(info.plate)}><Copy />Copiar placa</Button>}
             </CardHeader>
               <CardContent><ul className="divide-y divide-border text-sm">

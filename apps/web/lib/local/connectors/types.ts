@@ -18,6 +18,9 @@ export interface SearchQuery {
   courts?: string[];
   /** Números CNJ já conhecidos (para consulta/monitoramento por processo). */
   processNumbers?: string[];
+  /** Placas e Renavam de veículos (procurados no texto das publicações). */
+  plates?: string[];
+  renavams?: string[];
   /** Verificação periódica: as fontes buscam só o período recente (mais leve). */
   incremental?: boolean;
 }
@@ -46,6 +49,8 @@ export interface FoundProcess {
   raw?: unknown;
   /** Conferência do CPF/CNPJ do monitorado nas publicações (homônimos). */
   docCheck?: import('../common/doc-match').DocCheck;
+  /** Veículos (placa/Renavam) citados nas publicações do processo. */
+  vehicles?: import('../common/vehicle-text').FoundVehicle[];
 }
 
 export interface FoundRecord { title: string; detail?: string; date?: string; url?: string; severity?: 'info' | 'atencao' | 'critico' }

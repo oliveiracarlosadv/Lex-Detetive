@@ -83,13 +83,14 @@ Se outras pessoas usam o aparelho, ligue a **senha de bloqueio** em Configuraç�
 
 <details><summary><b>2. Pesquisa</b></summary>
 
-- Escolha **Pessoa física** ou **Pessoa jurídica** e preencha o que souber (nome, CPF/CNPJ, OAB, redes sociais, números de processo).
+- Escolha **Pessoa física** ou **Pessoa jurídica** e preencha o que souber (nome, CPF/CNPJ, OAB, redes sociais, placa e Renavam de veículo, números de processo).
 - Em pessoa jurídica, digite o CNPJ e clique em **Buscar dados**.
 - **Pesquisar** consulta todas as fontes; filtre os processos por **ano** e use **Vincular ao cliente**.
+- O quadro **Veículos** do resultado reúne as placas e os Renavam citados nas publicações encontradas, com o trecho e o processo; os informados na pesquisa vêm marcados.
 
 **Veículos** (menu próprio):
 
-- Por **placa**: mostra processos e diários municipais que citam o veículo, no formato antigo e no Mercosul.
+- Por **placa ou Renavam**: mostra processos e diários municipais que citam o veículo, no formato antigo e no Mercosul.
 - Por **nome**: mostra processos da pessoa ou empresa que mencionam veículos e lista as placas citadas; o CPF/CNPJ ajuda a separar homônimos.
 - O cadastro de proprietários do Detran não é público: citação em publicação **não é prova de propriedade**.
 </details>

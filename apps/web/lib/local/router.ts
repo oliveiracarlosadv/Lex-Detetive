@@ -8,6 +8,7 @@ import { INTERVALS, attachNumber, createTarget, getProcess, getTarget, listTarge
 import { check, enqueue, monitorStatus } from './monitoring';
 import * as clients from './clients';
 import { searchVehicle, searchVehicleGazettes } from './vehicles';
+import { normalizeRenavam, parsePlate } from './common/vehicle-text';
 import { aiModels, aiProviders, aiTest, analyzeProcess, analyzeTarget, hardware } from './ai/service';
 import { buildReport, reportAuthor, REPORT_TYPES, ReportType } from './reports/report.builder';
 import { exportReport, ExportFormat, FORMATS } from './reports/exporters';
@@ -100,10 +101,16 @@ on('GET', 'cnpj/:cnpj', async (_r, p) => {
 on('POST', 'search', async ({ body }) => {
   if (body.cpf && !isValidCpf(body.cpf)) throw new LocalError('CPF inválido.');
   if (body.cnpj && !isValidCnpj(body.cnpj)) throw new LocalError('CNPJ inválido.');
-  if (!body.name && !body.cpf && !body.cnpj && !body.processNumbers?.length) throw new LocalError('Informe nome, documento ou número de processo.');
+  const badPlate = (body.plates || []).find((p: string) => !parsePlate(p));
+  if (badPlate) throw new LocalError(`Placa inválida: ${badPlate}. Use ABC1234 (antiga) ou ABC1D23 (Mercosul).`);
+  const badRen = (body.renavams || []).find((r: string) => !normalizeRenavam(r));
+  if (badRen) throw new LocalError(`Renavam inválido: ${badRen}. Confira os 11 números (os antigos têm 9).`);
+  if (!body.name && !body.cpf && !body.cnpj && !body.processNumbers?.length && !body.plates?.length && !body.renavams?.length) throw new LocalError('Informe nome, documento, número de processo, placa ou Renavam.');
   const results = await runConnectors(body, body.sources);
-  await audit('pesquisa.executada', undefined, undefined, { kind: body.kind, name: body.name, documento: body.cpf || body.cnpj ? maskDocument(onlyDigits(body.cpf || body.cnpj)) : undefined });
-  return { query: { ...body, cpf: body.cpf ? maskDocument(body.cpf) : undefined }, results };
+  await audit('pesquisa.executada', undefined, undefined, { kind: body.kind, name: body.name, documento: body.cpf || body.cnpj ? maskDocument(onlyDigits(body.cpf || body.cnpj)) : undefined, placas: body.plates, renavam: body.renavams });
+  // Todas as formas das placas informadas (antiga e Mercosul), para marcar no resultado.
+  const plateForms = (body.plates || []).flatMap((p: string) => { const i = parsePlate(p); return i ? [i.plate, i.equivalent] : []; });
+  return { query: { ...body, cpf: body.cpf ? maskDocument(body.cpf) : undefined, plateForms }, results };
 });
 on('POST', 'vehicles/search', async ({ body }) => searchVehicle(body || {}));
 on('POST', 'vehicles/gazettes', async ({ body }) => searchVehicleGazettes(body || {}));

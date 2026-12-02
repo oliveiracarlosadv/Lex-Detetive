@@ -3,6 +3,7 @@ import { formatCnj, onlyDigits } from '../common/documents';
 import { fixCase } from '../reports/report.builder';
 import { cleanText } from '../common/text';
 import { checkPublication, DocCheck, mergeChecks } from '../common/doc-match';
+import { mergeVehicles, vehiclesIn } from '../common/vehicle-text';
 import { Connector, FoundParty, FoundProcess } from './types';
 
 /**
@@ -45,10 +46,12 @@ export function mapDjenItems(items: any[], check?: (it: any) => DocCheck | undef
       fingerprintText: rawHead + cut(clean(it.texto)),
     };
     const dc = check?.(it);
+    const vehicles = vehiclesIn(cleanText(it.texto));
     const prev = byNumber.get(number);
     if (prev) {
       if (dc) prev.docCheck = mergeChecks(prev.docCheck, dc);
       prev.movements.push(movement);
+      if (vehicles.length) prev.vehicles = mergeVehicles(prev.vehicles, vehicles);
       for (const p of parties) if (!prev.parties!.some((x) => x.name === p.name)) prev.parties!.push(p);
       continue;
     }
@@ -56,6 +59,7 @@ export function mapDjenItems(items: any[], check?: (it: any) => DocCheck | undef
       number, court: it.siglaTribunal, organ: cleanText(it.nomeOrgao), className: fixCase(it.nomeClasse),
       parties, movements: [movement], url: it.link, status: 'ativo', docCheck: dc,
       raw: { fonte: 'DJEN', comunicacao: it.id, link: it.link, meio: it.meiocompleto },
+      ...(vehicles.length ? { vehicles } : {}),
     });
   }
   for (const p of byNumber.values()) p.movements.sort((a, b) => (a.date < b.date ? 1 : -1));

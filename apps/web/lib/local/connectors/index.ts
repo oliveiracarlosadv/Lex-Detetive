@@ -1,4 +1,5 @@
 'use client';
+import { vehicleConnector } from '../vehicles';
 import { getSetting } from '../settings';
 import { brasilApiConnector } from './brasilapi.connector';
 import { SOURCE_CATALOG } from './catalog';
@@ -12,7 +13,7 @@ import { doeConnector } from './doe.connector';
 import { Connector, ConnectorContext, ConnectorResult, SearchQuery } from './types';
 
 /** O DJEN vem primeiro: é a fonte principal da busca por nome, OAB e número. */
-export const CONNECTORS: Connector[] = [djenConnector, brasilApiConnector, transparenciaConnector, douConnector, doeConnector, queridoDiarioConnector, socialConnector, webSearchConnector];
+export const CONNECTORS: Connector[] = [djenConnector, vehicleConnector, brasilApiConnector, transparenciaConnector, douConnector, doeConnector, queridoDiarioConnector, socialConnector, webSearchConnector];
 
 const ctx: ConnectorContext = { setting: (k) => getSetting(k) };
 
