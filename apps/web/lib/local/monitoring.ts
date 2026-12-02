@@ -16,15 +16,17 @@ export const setSummarizer = (fn: (ids: string[]) => void) => { summarizer = fn;
 
 export const monitorStatus = () => ({ queued: queue.length, running: running.size, summaries: 0 });
 
-export async function check(id: string, opts: { initial: boolean; full?: boolean }): Promise<IngestSummary & { sources: ReturnType<typeof summarizeResults> }> {
+export async function check(id: string, opts: { initial: boolean; full?: boolean; only?: string[] }): Promise<IngestSummary & { sources: ReturnType<typeof summarizeResults> }> {
   const target = await db.targets.get(id);
   if (!target) return { newProcesses: 0, newMovements: 0, alerts: 0, registryChanges: 0, newRecords: 0, intimacoes: 0, summarize: [], sources: [] };
   const query = await buildQuery(id);
   if (!opts.initial && !opts.full && target.lastCheckedAt) query.incremental = true;
-  const results = await runConnectors(query, undefined, { background: !opts.initial && !opts.full });
+  const results = await runConnectors(query, opts.only, { background: !opts.initial && !opts.full });
   const summary = await ingest(id, results, opts);
   const sources = summarizeResults(results);
   if (summary.summarize.length) summarizer?.(summary.summarize);
+  // Consulta parcial (ex.: só o veículo recém-incluído): não mexe no agendamento nem no resumo da última verificação.
+  if (opts.only?.length) { window.dispatchEvent(new CustomEvent('lex:dados-atualizados')); return { ...summary, sources }; }
   const now = new Date();
   await db.targets.update(id, {
     lastCheckedAt: now,

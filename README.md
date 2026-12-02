@@ -99,6 +99,7 @@ Se outras pessoas usam o aparelho, ligue a **senha de bloqueio** em Configuraç�
 
 - Depois de pesquisar, clique em **Monitorar** (ou em Monitoramento → **Novo monitoramento**).
 - **Consultar agora** atualiza todos os monitorados; **Consultar** na linha atualiza um.
+- **Veículos acompanhados:** informe placa ou Renavam no cadastro (ou na tela do monitorado, em **Acompanhar**); o app avisa quando uma publicação nova citar o veículo.
 - A verificação automática roda **enquanto o app estiver aberto** (aba ou app instalado).
 </details>
 

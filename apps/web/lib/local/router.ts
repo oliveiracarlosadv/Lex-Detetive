@@ -127,7 +127,7 @@ on('POST', 'targets', async ({ body }) => {
 on('GET', 'targets/:id', async ({ query }, p) => getTarget(p.id, query.get('reveal') === 'true'));
 on('PATCH', 'targets/:id', async ({ body }, p) => { await updateTarget(p.id, body); await audit('alvo.alterado', 'Target', p.id); return getTarget(p.id); });
 on('DELETE', 'targets/:id', async (_r, p) => { await removeTarget(p.id); await audit('alvo.eliminado_lgpd', 'Target', p.id); return { ok: true }; });
-on('POST', 'targets/:id/check', async (_r, p) => check(p.id, { initial: false, full: true }));
+on('POST', 'targets/:id/check', async ({ body }, p) => check(p.id, { initial: false, full: true, only: Array.isArray(body?.only) ? body.only : undefined }));
 on('POST', 'targets/:id/processes', async ({ body }, p) => { await attachNumber(p.id, body.number); return check(p.id, { initial: false }); });
 on('GET', 'processes/:id', async (_r, p) => getProcess(p.id));
 on('GET', 'processes', async ({ query }) => clients.searchProcesses(query.get('q') || ''));

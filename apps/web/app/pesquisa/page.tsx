@@ -108,14 +108,14 @@ function SearchInner() {
     try {
       const q = query();
       if (client) {
-        const r = await api(`/clients/${client.id}/monitor`, { method: 'POST', body: { intervalMinutes: interval, purpose, processNumbers: q.processNumbers, oab: q.oab } });
+        const r = await api(`/clients/${client.id}/monitor`, { method: 'POST', body: { intervalMinutes: interval, purpose, processNumbers: q.processNumbers, oab: q.oab, plates: q.plates, renavams: q.renavams } });
         toast.success(`Rotina do cliente atualizada: ${r.result.newProcesses} processo(s) novo(s) vinculados a ${client.name}.`);
         router.push(`/clientes/detalhe/?id=${client.id}`);
         return;
       }
       const r = await api('/targets', { method: 'POST', body: {
         kind, name: f.name || f.tradeName, document: kind === 'PF' ? f.cpf : f.cnpj, tradeName: f.tradeName, rg: f.rg, motherName: f.motherName,
-        fatherName: f.fatherName, partners: q.partners, processNumbers: q.processNumbers, oab: q.oab, usernames: f.usernames || undefined, monitored: true, intervalMinutes: interval, purpose,
+        fatherName: f.fatherName, partners: q.partners, processNumbers: q.processNumbers, oab: q.oab, usernames: f.usernames || undefined, plates: q.plates, renavams: q.renavams, monitored: true, intervalMinutes: interval, purpose,
       } });
       toast.success('Monitoramento ativado.');
       router.push(`/alvo/?id=${r.id}`);

@@ -206,7 +206,7 @@ export async function linkTarget(clientId: string, targetId: string) {
   return ensureTarget(clientId, false);
 }
 
-export async function ensureTarget(clientId: string, monitored: boolean, opts: { intervalMinutes?: number; purpose?: string; processNumbers?: string[]; oab?: string } = {}): Promise<string> {
+export async function ensureTarget(clientId: string, monitored: boolean, opts: { intervalMinutes?: number; purpose?: string; processNumbers?: string[]; oab?: string; plates?: string[]; renavams?: string[] } = {}): Promise<string> {
   const c = await db.clients.get(clientId);
   if (!c) throw new LocalError('Cliente não encontrado.', 404);
   let targetId = c.targetId && (await db.targets.get(c.targetId)) ? c.targetId : null;
@@ -225,6 +225,9 @@ export async function ensureTarget(clientId: string, monitored: boolean, opts: {
     ...(opts.purpose ? { purpose: opts.purpose } : {}),
     ...(opts.oab ? { oab: opts.oab } : {}),
     ...(c.usernames ? { usernames: mergeHandles((await db.targets.get(targetId))?.usernames, c.usernames) } : {}),
+    // Veículos informados na Pesquisa somam-se aos já acompanhados.
+    ...(opts.plates?.length ? { plates: [...((await db.targets.get(targetId))?.plates || []), ...opts.plates] } : {}),
+    ...(opts.renavams?.length ? { renavams: [...((await db.targets.get(targetId))?.renavams || []), ...opts.renavams] } : {}),
   });
   for (const n of opts.processNumbers || []) if (isValidCnj(n)) await attachNumber(targetId, n);
   const procs = await db.processes.where('targetId').equals(targetId).filter((p) => p.docStatus !== 'divergente').toArray();

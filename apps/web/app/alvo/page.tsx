@@ -3,7 +3,7 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowLeft, Bell, Building2, Eye, Radar, History, Plus, RefreshCw, Scale, Share2, Sparkles, Trash2, User } from 'lucide-react';
+import { ArrowLeft, Bell, Building2, Car, Eye, Radar, History, Plus, RefreshCw, Scale, Share2, Sparkles, Trash2, User, X } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -33,6 +33,7 @@ function TargetInner() {
   const [docFilter, setDocFilter] = useState<'todos' | 'sem_divergentes' | 'so_conferidos'>('todos');
   const [year, setYear] = useState('');
   const [busy, setBusy] = useState('');
+  const [veh, setVeh] = useState('');
   const { data: t, error, reload, setData } = useApi<any>(`/targets/${id}?reveal=${reveal}`, [reveal]);
   const { data: alerts, reload: reloadAlerts } = useApi<any[]>(`/alerts?targetId=${id}`);
 
@@ -65,6 +66,29 @@ function TargetInner() {
       toast.success(`Conferência concluída (${r.newMovements} movimentação(ões) nova(s)).`);
       setDoc(''); reload(true);
     } catch (err: any) { toast.error(err.message); } finally { setBusy(''); }
+  };
+
+  /** Veículos acompanhados: salva a lista e já procura as publicações que citam a placa/Renavam. */
+  const saveVehicles = async (plates: string[], renavams: string[], recheck: boolean) => {
+    if (busy) return; // uma alteração por vez: evita que uma sobrescreva a outra
+    setBusy('veh');
+    try {
+      await api(`/targets/${id}`, { method: 'PATCH', body: { plates, renavams } });
+      setVeh(''); reload(true);
+      if (recheck) {
+        toast.info('Veículo salvo. Procurando publicações que o citam…');
+        const r = await api(`/targets/${id}/check`, { method: 'POST', body: { only: ['veiculos'] } });
+        toast.success(`${r.newProcesses} processo(s) novo(s) citando o veículo.`);
+        reload(true); reloadAlerts(true);
+      } else toast.success('Veículo removido do acompanhamento.');
+    } catch (err: any) { toast.error(err.message); } finally { setBusy(''); }
+  };
+  const addVehicle = (e: React.FormEvent) => {
+    e.preventDefault();
+    const v = veh.trim();
+    if (!v) return;
+    const isRen = /^[\d.\s-]+$/.test(v);
+    saveVehicles(isRen ? t.plates : [...t.plates, v], isRen ? [...t.renavams, v] : t.renavams, true);
   };
 
   const attach = async (e: React.FormEvent) => {
@@ -161,6 +185,26 @@ function TargetInner() {
                 </div>
               )}
             </div>
+            <div className="flex flex-col gap-2 border-b border-border p-3 text-sm lg:flex-row lg:items-center">
+              <div className="flex flex-1 flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Car className="size-4" />Veículos acompanhados:</span>
+                {!t.plates.length && !t.renavams.length && <span className="text-xs text-muted-foreground">nenhum. Informe a placa ou o Renavam para ser avisado quando uma publicação citar o veículo.</span>}
+                {t.plates.map((p: string) => (
+                  <Badge key={p} tone="gold" className="font-mono">{p.slice(0, 3)}-{p.slice(3)}
+                    {user?.role !== 'leitor' && <button type="button" aria-label={`Parar de acompanhar a placa ${p}`} disabled={!!busy} className="cursor-pointer disabled:opacity-40" onClick={() => saveVehicles(t.plates.filter((x: string) => x !== p), t.renavams, false)}><X className="size-3" /></button>}</Badge>
+                ))}
+                {t.renavams.map((r: string) => (
+                  <Badge key={r} className="font-mono">Renavam {r}
+                    {user?.role !== 'leitor' && <button type="button" aria-label={`Parar de acompanhar o Renavam ${r}`} disabled={!!busy} className="cursor-pointer disabled:opacity-40" onClick={() => saveVehicles(t.plates, t.renavams.filter((x: string) => x !== r), false)}><X className="size-3" /></button>}</Badge>
+                ))}
+              </div>
+              {user?.role !== 'leitor' && (
+                <form onSubmit={addVehicle} className="flex gap-2">
+                  <Input className="h-8 w-full font-mono lg:w-48" placeholder="Placa ou Renavam" value={veh} autoCapitalize="characters" autoComplete="off" onChange={(e) => setVeh(e.target.value.toUpperCase())} />
+                  <Button size="sm" variant="outline" loading={busy === 'veh'} disabled={!veh.trim() || !!busy}><Plus />Acompanhar</Button>
+                </form>
+              )}
+            </div>
             {t.processes.length === 0 ? (
               <Empty icon={Scale} title="0 (zero) processos encontrados">
                 Podem existir processos que tramitam em sigilo (segredo de justiça), que não aparecem em consultas públicas. Vincule números de processo conhecidos para monitorar movimentações e intimações.
@@ -202,7 +246,7 @@ function TargetInner() {
               <CardHeader><CardTitle>Dados cadastrais</CardTitle></CardHeader>
               <CardContent>
                 <dl className="space-y-2 text-sm">
-                  {[['Nome', t.name], ['Nome fantasia', t.tradeName], ['Documento', t.document], ['RG', t.rg], ['Mãe', t.motherName], ['Pai', t.fatherName], ['Sócios', t.partners?.join(', ')], ['Redes sociais', t.usernames], ['Cadastrado em', fmtDateTime(t.createdAt)]].filter(([, v]) => v).map(([k, v]) => (
+                  {[['Nome', t.name], ['Nome fantasia', t.tradeName], ['Documento', t.document], ['RG', t.rg], ['Mãe', t.motherName], ['Pai', t.fatherName], ['Sócios', t.partners?.join(', ')], ['Redes sociais', t.usernames], ['Placas', t.plates?.join(', ')], ['Renavam', t.renavams?.join(', ')], ['Cadastrado em', fmtDateTime(t.createdAt)]].filter(([, v]) => v).map(([k, v]) => (
                     <div key={k} className="flex gap-3"><dt className="w-32 shrink-0 text-muted-foreground">{k}</dt><dd>{v}</dd></div>
                   ))}
                 </dl>

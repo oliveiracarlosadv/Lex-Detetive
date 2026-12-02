@@ -157,19 +157,23 @@ export const vehicleConnector: Connector = {
   capabilities: ['processo'],
   website: 'https://comunica.pje.jus.br/',
   async isEnabled() { return { enabled: true }; },
-  appliesTo: (q) => !q.incremental && !!(q.plates?.length || q.renavams?.length),
+  appliesTo: (q) => !!(q.plates?.length || q.renavams?.length),
   async search(q) {
     const keys = [
       ...(q.plates || []).map((p) => parsePlate(p)).filter((x): x is PlateInfo => !!x).map((info) => ({ info, ren: null as string | null, re: plateRegex(info) })),
       ...(q.renavams || []).map((r) => normalizeRenavam(r)).filter((x): x is string => !!x).map((ren) => ({ info: null as PlateInfo | null, ren, re: renavamRegex(ren) })),
-    ].slice(0, 5);
+    ].slice(0, 10);
+    // Monitoramento: só as publicações dos últimos 30 dias (mais leve); primeira busca: todo o período.
+    const since: Record<string, string> = q.incremental ? { dataDisponibilizacaoInicio: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10) } : {};
     const items = new Map<number, any>();
-    let failed = 0;
+    let failed = 0, total = 0, lastError: any;
     for (const k of keys) for (const texto of keyForms(k.info, k.ren)) {
-      try { for (const it of (await query({ texto }, (it) => k.re.test(cleanText(it.texto)), 2)).items) items.set(it.id, it); }
-      catch (e: any) { failed++; if (Number(e?.status) === 429) throw e; }
+      total++;
+      try { for (const it of (await query({ texto, ...since }, (it) => k.re.test(cleanText(it.texto)), q.incremental ? 1 : 2)).items) items.set(it.id, it); }
+      catch (e: any) { failed++; lastError = e; if (Number(e?.status) === 429) throw e; }
       await new Promise((ok) => setTimeout(ok, 500));
     }
+    if (total && failed === total) throw lastError;
     const processes = mapDjenItems([...items.values()]);
     const label = keys.map((k) => (k.info ? `placa ${hyphen(k.info.plate)}` : `Renavam ${k.ren}`)).join(', ');
     return { ok: true, processes, message: `${items.size} publicação(ões) em ${processes.length} processo(s) citando ${label}${failed ? ` · ${failed} consulta(s) sem resposta` : ''}. Citação não é prova de propriedade.` };

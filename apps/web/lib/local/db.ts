@@ -10,6 +10,8 @@ export interface Target {
   document?: string | null; documentMasked?: string | null; rg?: string | null;
   motherName?: string | null; fatherName?: string | null; partners?: string[]; notes?: string | null; purpose?: string | null;
   oab?: string | null; usernames?: string | null;
+  /** Veículos acompanhados: placas (sem hífen) e Renavam (11 dígitos). */
+  plates?: string[]; renavams?: string[];
   monitored: boolean; intervalMinutes: number; lastCheckedAt?: Date | null; nextCheckAt?: Date | null;
   lastCheck?: any; registry?: Record<string, any> | null; createdAt: Date; updatedAt: Date;
 }

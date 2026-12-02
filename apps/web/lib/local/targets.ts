@@ -6,12 +6,32 @@ import { getBool } from './settings';
 import { DOC_RANK, DocStatus, mergeChecks } from './common/doc-match';
 import { diffRegistry, movementFingerprint, newRecords, processCard } from './targets/ingest';
 import { parseHandles } from './connectors/social.connector';
+import { normalizeRenavam, parsePlate } from './common/vehicle-text';
 
 export const INTERVALS = [1, 5, 15, 30, 60, 360, 1440];
 
 export interface TargetInput {
   kind: 'PF' | 'PJ'; name: string; document?: string; tradeName?: string; rg?: string; motherName?: string; fatherName?: string;
   partners?: string[]; notes?: string; purpose?: string; oab?: string; usernames?: string; monitored?: boolean; intervalMinutes?: number; processNumbers?: string[];
+  /** Placas e Renavam (lista ou texto separado por vírgula). */
+  plates?: string[] | string; renavams?: string[] | string;
+}
+
+const asList = (v?: string[] | string) => (Array.isArray(v) ? v : (v || '').split(/[\n,;]+/)).map((s) => s.trim()).filter(Boolean);
+/** Valida e padroniza placas (ABC1D23) e Renavam (11 dígitos); undefined = campo não enviado. */
+export function normalizeVehicles(input: Pick<TargetInput, 'plates' | 'renavams'>) {
+  const out: { plates?: string[]; renavams?: string[] } = {};
+  if (input.plates !== undefined) out.plates = [...new Set(asList(input.plates).map((p) => {
+    const i = parsePlate(p);
+    if (!i) throw new LocalError(`Placa inválida: ${p}. Use ABC1234 (antiga) ou ABC1D23 (Mercosul).`);
+    return i.plate;
+  }))].slice(0, 10);
+  if (input.renavams !== undefined) out.renavams = [...new Set(asList(input.renavams).map((r) => {
+    const n = normalizeRenavam(r);
+    if (!n) throw new LocalError(`Renavam inválido: ${r}. Confira os 11 números (os antigos têm 9).`);
+    return n;
+  }))].slice(0, 10);
+  return out;
 }
 export interface IngestSummary { newProcesses: number; newMovements: number; alerts: number; registryChanges: number; newRecords: number; intimacoes: number; summarize: string[] }
 
@@ -38,7 +58,7 @@ export async function targetView(t: Target, reveal = false) {
     documentMasked: t.documentMasked,
     rg: t.rg ? (mask ? '***' : t.rg) : null,
     motherName: t.motherName, fatherName: t.fatherName, partners: t.partners || [],
-    notes: t.notes, purpose: t.purpose, oab: t.oab, usernames: t.usernames,
+    notes: t.notes, purpose: t.purpose, oab: t.oab, usernames: t.usernames, plates: t.plates || [], renavams: t.renavams || [],
     monitored: t.monitored, intervalMinutes: t.intervalMinutes,
     lastCheckedAt: t.lastCheckedAt, nextCheckAt: t.nextCheckAt, lastCheck: t.lastCheck || null, registry: t.registry || null,
     createdAt: t.createdAt, updatedAt: t.updatedAt, counts: { processes, alerts },
@@ -115,6 +135,7 @@ function normalize(input: TargetInput) {
 
 export async function createTarget(input: TargetInput) {
   const { doc, numbers } = normalize(input);
+  const vehicles = normalizeVehicles(input);
   if (doc) {
     const existing = await db.targets.where('document').equals(doc).first();
     if (existing) throw new LocalError('Este documento já está cadastrado.', 409, { message: 'Este documento já está cadastrado.', id: existing.id });
@@ -128,6 +149,7 @@ export async function createTarget(input: TargetInput) {
     rg: input.rg?.trim() || null, motherName: input.motherName?.trim() || null, fatherName: input.fatherName?.trim() || null,
     partners: input.partners || [], notes: input.notes || null, purpose: input.purpose || null,
     oab: input.oab?.trim() || null, usernames: parseHandles(input.usernames).join(', ') || null,
+    plates: vehicles.plates || [], renavams: vehicles.renavams || [],
     monitored: !!input.monitored, intervalMinutes: input.intervalMinutes || 1440,
     nextCheckAt: input.monitored ? now : null, createdAt: now, updatedAt: now,
   };
@@ -153,6 +175,7 @@ export async function updateTarget(id: string, input: Partial<TargetInput>) {
   for (const k of ['tradeName', 'motherName', 'fatherName', 'notes', 'purpose'] as const) if (input[k] !== undefined) (patch as any)[k] = input[k];
   if (input.oab !== undefined) patch.oab = input.oab.trim() || null;
   if (input.usernames !== undefined) patch.usernames = parseHandles(input.usernames).join(', ') || null;
+  Object.assign(patch, normalizeVehicles(input));
   if (input.partners) patch.partners = input.partners;
   if (input.intervalMinutes) patch.intervalMinutes = input.intervalMinutes;
   patch.monitored = monitored;
@@ -198,6 +221,7 @@ export async function buildQuery(id: string): Promise<SearchQuery> {
     cpf: t.kind === 'PF' ? t.document || undefined : undefined, cnpj: t.kind === 'PJ' ? t.document || undefined : undefined,
     motherName: t.motherName || undefined, fatherName: t.fatherName || undefined, partners: t.partners || [],
     oab: t.oab || undefined, usernames: parseHandles(t.usernames),
+    plates: t.plates?.length ? t.plates : undefined, renavams: t.renavams?.length ? t.renavams : undefined,
     processNumbers: procs.map((p) => p.number), courts: [...new Set(procs.map((p) => p.court))],
   };
 }
@@ -263,7 +287,7 @@ export async function ingest(targetId: string, results: ConnectorResult[], opts:
         summary.newProcesses++;
         if (!opts.initial) {
           const card = processCard({ ...(data as any), parties: JSON.stringify(mergedParties), number }, fp.movements, fp.movements.slice(0, 3));
-          const a = await alert({ type: 'novo_processo', severity: homonym ? 'info' : 'atencao', processId, title: `Novo processo: ${number}${homonymNote}`, message: `${fp.className || 'Processo'} no ${fp.court}.`, data: JSON.stringify(card) });
+          const a = await alert({ type: 'novo_processo', severity: homonym ? 'info' : 'atencao', processId, title: `Novo processo: ${number}${r.connectorId === 'veiculos' ? ' — cita veículo acompanhado' : homonymNote}`, message: `${fp.className || 'Processo'} no ${fp.court}.${r.connectorId === 'veiculos' ? ` Veículo citado: ${(fp.vehicles || []).map((v) => [v.plate, v.renavam && `Renavam ${v.renavam}`].filter(Boolean).join(' / ')).join('; ') || 'placa ou Renavam acompanhados'}.` : ''}`, data: JSON.stringify(card) });
           summary.summarize.push(a.id);
         }
       } else {
